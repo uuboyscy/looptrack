@@ -6,7 +6,7 @@ from typing import Literal, Sequence
 import requests
 
 Coordinate = tuple[float, float]
-RouteProfile = Literal["walking", "cycling", "driving"]
+RouteProfile = Literal["walking", "running", "cycling", "driving"]
 OSRM_BASE_URL = "https://router.project-osrm.org"
 
 
@@ -40,8 +40,10 @@ def get_route(
     if len(waypoints) < 2:
         raise ValueError("At least two coordinates are required for routing.")
 
+    osrm_profile = "walking" if profile == "running" else profile
+
     coordinate_string = ";".join(f"{lon:.6f},{lat:.6f}" for lat, lon in waypoints)
-    url = f"{OSRM_BASE_URL}/route/v1/{profile}/{coordinate_string}"
+    url = f"{OSRM_BASE_URL}/route/v1/{osrm_profile}/{coordinate_string}"
 
     try:
         response = requests.get(
