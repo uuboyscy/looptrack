@@ -1,11 +1,10 @@
 [project]
 name = "looptrack"
 version = "0.1.0"
-description = "Add your description here"
+description = "Mobile-first closed-loop route planning and GPS navigation"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
-    "geopy>=2.4.1",
     "nicegui>=3.7.1",
     "requests>=2.32.5",
 ]
