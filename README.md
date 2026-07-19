@@ -30,14 +30,14 @@ LoopTrack 是一個行動優先的環狀路線規劃器。使用者可以搜尋�
 uv run app.py
 ```
 
-開啟 [http://localhost:8080](http://localhost:8080)。
+開啟 [http://localhost:8081](http://localhost:8081)。LoopTrack 預設使用 8081 port；如需改用其他 port，可透過 `PORT` 環境變數設定。
 
 ### 手機 HTTPS 測試
 
 LoopTrack 不會自行啟動或管理 tunnel。若要在手機上測試 GPS，請另開一個 terminal 使用 Cloudflare Tunnel：
 
 ```bash
-cloudflared tunnel --url http://localhost:8080
+cloudflared tunnel --url http://localhost:8081
 ```
 
 如需設定 NiceGUI 的本機儲存簽章密鑰，請在啟動應用程式的 terminal 設定 `LOOPTRACK_STORAGE_SECRET`；不要將實際密鑰提交到 Git：
