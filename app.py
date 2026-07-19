@@ -29,7 +29,7 @@ DEFAULT_CENTER: Coordinate = (25.0375, 121.5637)
 WAYPOINT_REACHED_M = 25.0
 AUTO_CENTER_ZOOM = 16
 STATE_STORAGE_KEY = "looptrack_state_v2"
-APP_PORT = 8080
+APP_PORT = int(os.environ.get("PORT", "8081"))
 MAX_IMPORT_BYTES = 2 * 1024 * 1024
 PROFILE_LABELS = {"walking": "健走", "running": "跑步", "cycling": "單車"}
 PROFILE_SPEED_MPS = {"walking": 1.4, "running": 2.8, "cycling": 4.5}
@@ -59,7 +59,7 @@ class AppState:
 ui.add_head_html(
     """
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#6255d9" />
+    <meta name="theme-color" content="#fbf7ef" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="LoopTrack" />
@@ -70,129 +70,257 @@ ui.add_head_html(
 ui.add_css(
     """
     :root {
-      --ink: #172033;
-      --muted: #687086;
-      --primary: #6255d9;
-      --primary-dark: #4d43ba;
-      --accent: #ff7a62;
-      --surface: #ffffff;
-      --surface-soft: #f5f6fb;
-      --line: #e3e6f0;
-      --success: #187c5a;
-      --warning: #a85d10;
-      --danger: #c3424f;
+      /* Color tokens */
+      --color-canvas: #fbf7ef;
+      --color-surface: #fffdf8;
+      --color-surface-strong: #ffffff;
+      --color-ink: #173042;
+      --color-ink-soft: #334d5f;
+      --color-muted: #5c6e79;
+      --color-coral: #f0745b;
+      --color-coral-hover: #e2644c;
+      --color-coral-pressed: #d65842;
+      --color-coral-soft: #fde8df;
+      --color-mint: #cfe9da;
+      --color-mint-strong: #acd7c2;
+      --color-mint-soft: #edf7f1;
+      --color-line: #ded9ce;
+      --color-line-strong: #c9c3b8;
+      --color-success: #21664f;
+      --color-success-bg: #e3f2e9;
+      --color-warning: #81551b;
+      --color-warning-bg: #fff0cf;
+      --color-danger: #a13f42;
+      --color-danger-bg: #fbe8e7;
+      --q-primary: #f0745b;
+      --q-secondary: #cfe9da;
+      --q-accent: #173042;
+      --q-positive: #21664f;
+      --q-negative: #a13f42;
+      --q-info: #274f65;
+      --q-warning: #81551b;
+
+      /* Type, spacing, radius, shadow and motion tokens */
+      --font-sans: "Avenir Next", "Nunito Sans", "Noto Sans TC", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 16px;
+      --space-4: 24px;
+      --space-5: 32px;
+      --space-6: 48px;
+      --space-7: 64px;
+      --space-8: 80px;
+      --radius-control: 16px;
+      --radius-card-sm: 18px;
+      --radius-card: 24px;
+      --radius-pill: 999px;
+      --shadow-sm: 0 2px 8px rgba(23, 48, 66, .07);
+      --shadow-md: 0 12px 28px rgba(23, 48, 66, .09);
+      --shadow-lg: 0 22px 54px rgba(23, 48, 66, .12);
+      --motion-fast: 140ms;
+      --motion-base: 220ms;
+      --ease-spring: cubic-bezier(.22, 1, .36, 1);
     }
     * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
     body {
       margin: 0;
-      background:
-        radial-gradient(circle at 12% -8%, rgba(98, 85, 217, .13), transparent 34rem),
-        linear-gradient(180deg, #f8f8fc 0%, #f1f3f9 100%);
-      color: var(--ink);
-      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--color-canvas);
+      color: var(--color-ink);
+      font-family: var(--font-sans);
       min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
     }
     .q-layout, .q-page-container, .q-page { background: transparent !important; }
-    .app-shell { width: min(1180px, 100%); margin: 0 auto; padding: 22px 20px 34px; }
-    .brand-mark {
-      width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center;
-      color: white; background: linear-gradient(135deg, var(--primary), #8c7cf3);
-      box-shadow: 0 10px 24px rgba(98, 85, 217, .28);
+    .app-shell { width: min(1320px, 100%); margin: 0 auto; padding: 0 var(--space-4) var(--space-7); }
+    .site-header {
+      width: min(1320px, calc(100% - 48px)); min-height: 80px; margin: 0 auto;
+      display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+      border-bottom: 1px solid rgba(23, 48, 66, .11);
     }
-    .eyebrow { color: var(--primary); font-size: .72rem; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; }
-    .page-title { font-size: clamp(1.5rem, 4vw, 2.15rem); font-weight: 850; line-height: 1.05; letter-spacing: -.04em; }
-    .page-subtitle { color: var(--muted); font-size: .93rem; }
-    .workspace { width: 100%; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 18px; align-items: start; }
+    .brand-lockup { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand-mark {
+      width: 44px; height: 44px; border-radius: 15px; display: grid; place-items: center;
+      color: var(--color-ink); background: var(--color-coral);
+      box-shadow: 4px 4px 0 var(--color-ink);
+      transform: rotate(-2deg);
+    }
+    .brand-name { font-size: 1rem; line-height: 1; font-weight: 800; letter-spacing: .08em; }
+    .brand-descriptor { color: var(--color-muted); font-size: .76rem; font-weight: 600; margin-top: 5px; }
+    .header-chip {
+      min-height: 44px; padding: 0 16px; display: flex; align-items: center; gap: 8px;
+      border-radius: var(--radius-pill); background: var(--color-mint); color: var(--color-ink);
+      font-size: .79rem; font-weight: 700;
+    }
+    .header-chip-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-success); }
+    .hero {
+      position: relative; width: 100%; padding: var(--space-7) 0 var(--space-6);
+      display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, .75fr); gap: var(--space-6); align-items: end;
+    }
+    .eyebrow {
+      color: var(--color-coral-pressed); font-size: .76rem; font-weight: 800;
+      letter-spacing: .14em; line-height: 1.4; text-transform: uppercase;
+    }
+    .page-title {
+      max-width: 760px; margin-top: 12px; font-size: clamp(2.7rem, 5.2vw, 5.1rem);
+      font-weight: 800; line-height: .98; letter-spacing: -.055em;
+    }
+    .title-accent, .page-title span { color: var(--color-coral-pressed); }
+    .page-subtitle { max-width: 650px; color: var(--color-ink-soft); font-size: 1.05rem; line-height: 1.75; margin-top: var(--space-3); }
+    .hero-note {
+      width: 100%; padding: var(--space-4); border: 1px solid var(--color-line);
+      border-radius: var(--radius-card); background: var(--color-surface);
+      box-shadow: var(--shadow-sm);
+    }
+    .hero-note-title { font-size: .83rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+    .step-list { width: 100%; margin-top: var(--space-3); display: grid; gap: 12px; }
+    .step-row { width: 100%; display: grid; grid-template-columns: 40px 1fr; gap: 12px; align-items: center; }
+    .step-number {
+      width: 40px; height: 40px; border-radius: 14px; display: grid; place-items: center;
+      background: var(--color-mint); color: var(--color-ink); font-size: .78rem; font-weight: 800;
+    }
+    .step-row:nth-child(2) .step-number { background: var(--color-coral-soft); }
+    .step-copy { color: var(--color-ink-soft); font-size: .87rem; line-height: 1.45; }
+    .section-heading { width: 100%; margin-bottom: var(--space-4); display: flex; align-items: end; justify-content: space-between; gap: var(--space-3); }
+    .section-title-large { font-size: clamp(1.65rem, 3vw, 2.35rem); font-weight: 800; line-height: 1.1; letter-spacing: -.035em; }
+    .section-helper { max-width: 480px; color: var(--color-muted); font-size: .88rem; line-height: 1.6; text-align: right; }
+    .workspace { width: 100%; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: var(--space-4); align-items: start; }
     .surface {
-      background: rgba(255,255,255,.94); border: 1px solid rgba(218,221,234,.9);
-      border-radius: 22px; box-shadow: 0 14px 36px rgba(39,45,72,.08);
+      background: var(--color-surface); border: 1px solid var(--color-line);
+      border-radius: var(--radius-card); box-shadow: var(--shadow-md);
     }
     .map-card { width: 100%; min-width: 0; overflow: hidden; }
-    .map-toolbar { padding: 14px; border-bottom: 1px solid var(--line); }
-    .search-field .q-field__control { border-radius: 14px !important; background: var(--surface-soft); }
+    .map-toolbar { padding: var(--space-3); border-bottom: 1px solid var(--color-line); background: var(--color-surface-strong); }
+    .search-field .q-field__control { border-radius: var(--radius-control) !important; background: #f8f5ee; }
+    .search-field .q-field__native::placeholder { color: var(--color-muted); opacity: 1; }
     .map-shell { position: relative; width: 100%; min-width: 0; }
-    .route-map { height: min(68vh, 720px); min-height: 540px; width: 100%; z-index: 1; }
+    .route-map { height: min(70vh, 720px); min-height: 560px; width: 100%; z-index: 1; background: #e7eee7; }
     .map-actions {
-      position: absolute; z-index: 500; top: 14px; right: 14px; display: flex; flex-direction: column; gap: 8px;
+      position: absolute; z-index: 500; top: var(--space-3); right: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2);
     }
-    .map-action {
-      width: 44px; height: 44px; color: var(--ink) !important; background: rgba(255,255,255,.96) !important;
-      border: 1px solid var(--line); box-shadow: 0 6px 18px rgba(31,38,64,.16);
+    .q-btn.map-action {
+      width: 44px; height: 44px; min-width: 44px !important; min-height: 44px !important;
+      color: var(--color-ink) !important; background: var(--color-surface-strong) !important;
+      border: 1px solid var(--color-line); box-shadow: var(--shadow-md);
     }
     .map-hint {
-      position: absolute; z-index: 500; left: 50%; bottom: 14px; transform: translateX(-50%);
-      white-space: nowrap; border-radius: 999px; padding: 9px 14px; color: #fff;
-      background: rgba(23,32,51,.88); box-shadow: 0 8px 24px rgba(0,0,0,.2); font-size: .82rem; font-weight: 700;
+      position: absolute; z-index: 500; left: 50%; bottom: var(--space-3); transform: translateX(-50%);
+      white-space: nowrap; border-radius: var(--radius-pill); padding: 10px 16px; color: #fff;
+      background: rgba(23,48,66,.92); box-shadow: var(--shadow-md); font-size: .79rem; font-weight: 700;
       pointer-events: none;
     }
-    .side-stack { gap: 14px; }
-    .panel { padding: 17px; }
-    .section-title { font-size: .9rem; font-weight: 800; letter-spacing: -.01em; }
-    .section-kicker { color: var(--muted); font-size: .76rem; }
+    .side-stack { gap: var(--space-3); }
+    .panel { padding: var(--space-4); }
+    .overview-panel { background: var(--color-ink); color: #fff; border-color: var(--color-ink); }
+    .section-title { font-size: .98rem; font-weight: 800; letter-spacing: -.015em; }
+    .section-kicker { color: var(--color-muted); font-size: .78rem; font-weight: 600; line-height: 1.5; }
+    .overview-panel .section-kicker { color: #b9c5cb; }
     .status-bar {
-      width: 100%; min-height: 48px; padding: 10px 12px; border-radius: 14px; gap: 9px;
-      align-items: center; font-size: .84rem; font-weight: 650;
+      width: 100%; min-height: 52px; padding: 11px 13px; border-radius: var(--radius-control); gap: 9px;
+      align-items: center; font-size: .82rem; font-weight: 700; line-height: 1.45;
     }
-    .status-info { background: #f0f1ff; color: #4c43a8; }
-    .status-success { background: #eaf8f2; color: var(--success); }
-    .status-warn { background: #fff5e8; color: var(--warning); }
-    .status-error { background: #fff0f1; color: var(--danger); }
+    .status-info { background: #e8f0f4; color: #274f65; }
+    .status-success { background: var(--color-success-bg); color: var(--color-success); }
+    .status-warn { background: var(--color-warning-bg); color: var(--color-warning); }
+    .status-error { background: var(--color-danger-bg); color: var(--color-danger); }
     .metrics-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; }
-    .metric { background: var(--surface-soft); border-radius: 14px; padding: 11px 10px; min-width: 0; }
-    .metric-value { font-size: 1.12rem; font-weight: 850; line-height: 1.1; letter-spacing: -.03em; }
-    .metric-label { color: var(--muted); font-size: .69rem; margin-top: 4px; }
-    .profile-toggle { width: 100%; padding: 4px; border-radius: 14px; background: var(--surface-soft); }
-    .profile-toggle .q-btn { min-height: 40px; border-radius: 11px !important; font-size: .8rem; font-weight: 750; }
-    .profile-toggle .q-btn--active { background: var(--primary) !important; color: white !important; }
-    .primary-action {
-      width: 100%; min-height: 48px; border-radius: 14px !important; background: var(--primary) !important;
-      color: #fff !important; font-weight: 800; box-shadow: 0 9px 20px rgba(98,85,217,.23);
+    .metric { background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.09); border-radius: var(--radius-control); padding: 14px 11px; min-width: 0; }
+    .metric-value { font-size: 1.05rem; font-weight: 800; line-height: 1.15; letter-spacing: -.03em; }
+    .metric-label { color: #b9c5cb; font-size: .69rem; font-weight: 600; margin-top: 6px; }
+    .profile-toggle { width: 100%; padding: 4px; border-radius: var(--radius-control); background: rgba(255,255,255,.1); }
+    .profile-toggle .q-btn { min-height: 44px; border-radius: 12px !important; color: #dce4e8 !important; font-size: .8rem; font-weight: 750; }
+    .profile-toggle .q-btn[aria-pressed="true"] { background: var(--color-mint) !important; color: var(--color-ink) !important; box-shadow: var(--shadow-sm); }
+    .q-btn.primary-action {
+      width: 100%; min-height: 52px; border-radius: var(--radius-control) !important; background: var(--color-coral) !important;
+      color: var(--color-ink) !important; font-weight: 800; box-shadow: 0 8px 0 rgba(0,0,0,.18);
     }
-    .primary-action.is-tracking { background: var(--accent) !important; }
-    .secondary-action { min-height: 42px; border-radius: 12px !important; color: var(--ink) !important; border-color: var(--line) !important; }
-    .danger-action { color: var(--danger) !important; }
+    .q-btn.primary-action.is-tracking { background: var(--color-mint) !important; }
+    .secondary-action { min-height: 44px; border-radius: var(--radius-control) !important; color: var(--color-ink) !important; border-color: var(--color-line-strong) !important; font-weight: 700; }
+    .overview-panel .secondary-action { color: #fff !important; border-color: rgba(255,255,255,.35) !important; }
+    .danger-action { color: var(--color-danger) !important; }
+    .overview-panel .danger-action { color: #ffd3d0 !important; }
     .waypoint-list { max-height: 240px; overflow-y: auto; padding-right: 3px; }
-    .waypoint-row { width: 100%; min-height: 52px; padding: 7px 5px 7px 7px; border-radius: 13px; background: var(--surface-soft); }
+    .waypoint-row { width: 100%; min-height: 56px; padding: 8px 5px 8px 8px; border-radius: var(--radius-control); background: #f7f3eb; border: 1px solid transparent; }
     .waypoint-badge {
-      width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center;
-      background: var(--primary); color: #fff; font-size: .72rem; font-weight: 850; flex: 0 0 auto;
+      width: 32px; height: 32px; border-radius: 11px; display: grid; place-items: center;
+      background: var(--color-coral); color: var(--color-ink); font-size: .72rem; font-weight: 800; flex: 0 0 auto;
     }
-    .waypoint-coord { color: var(--muted); font-size: .68rem; font-variant-numeric: tabular-nums; }
-    .mini-btn { width: 30px; height: 30px; color: var(--muted) !important; }
-    .empty-state { width: 100%; padding: 14px; border: 1px dashed #cfd3e2; border-radius: 13px; color: var(--muted); text-align: center; font-size: .8rem; }
+    .waypoint-coord { color: var(--color-muted); font-size: .7rem; font-variant-numeric: tabular-nums; }
+    .mini-btn { width: 44px; height: 44px; min-width: 44px !important; min-height: 44px !important; color: var(--color-muted) !important; }
+    .empty-state { width: 100%; padding: 22px 16px; border: 1px dashed var(--color-line-strong); border-radius: var(--radius-control); color: var(--color-muted); text-align: center; font-size: .82rem; line-height: 1.6; background: #faf7f0; }
     .tool-row .q-btn { flex: 1 1 0; }
-    .utility-expansion { border-top: 1px solid var(--line); }
-    .q-field--outlined .q-field__control { border-radius: 12px; }
-    .q-btn { text-transform: none; }
-    .q-btn:focus-visible, .q-field--focused .q-field__control { outline: 3px solid rgba(98,85,217,.25); outline-offset: 2px; }
+    .utility-expansion { border-top: 1px solid var(--color-line); }
+    .trust-note { margin-top: var(--space-4); padding: 0 4px; display: flex; align-items: center; gap: 8px; color: var(--color-muted); font-size: .76rem; line-height: 1.5; }
+    .q-field--outlined .q-field__control { min-height: 48px; border-radius: var(--radius-control); }
+    .q-btn { text-transform: none; min-height: 44px; transition: transform var(--motion-base) var(--ease-spring), background-color var(--motion-base) ease, border-color var(--motion-base) ease, box-shadow var(--motion-base) var(--ease-spring), color var(--motion-base) ease; }
+    .q-btn:not(.disabled):not([disabled]):hover { transform: translateY(-2px); }
+    .q-btn.primary-action:not(.disabled):not([disabled]):hover { background: var(--color-coral-hover) !important; box-shadow: 0 10px 0 rgba(0,0,0,.2); }
+    .q-btn:not(.disabled):not([disabled]):active { transform: translateY(1px) scale(.985); box-shadow: var(--shadow-sm); transition-duration: var(--motion-fast); }
+    .q-btn.disabled, .q-btn[disabled], .q-field--disabled { opacity: .48 !important; cursor: not-allowed !important; filter: saturate(.6); }
+    .q-btn:focus-visible, .q-field--focused .q-field__control, .q-expansion-item:focus-visible { outline: 3px solid rgba(240,116,91,.42); outline-offset: 3px; }
+    .q-field__control:hover::before { border-color: var(--color-ink-soft) !important; }
+    .waypoint-row:hover { border-color: var(--color-mint-strong); }
+    .q-uploader { border-radius: var(--radius-control); overflow: hidden; box-shadow: none; }
+    .q-uploader .q-uploader__header { background: var(--color-mint) !important; color: var(--color-ink) !important; }
+    .q-dialog__inner > .q-card { border-radius: var(--radius-card) !important; background: var(--color-surface); box-shadow: var(--shadow-lg); }
     .leaflet-tooltip.waypoint-tag {
-      background: #172033; border: 0; color: white; font-weight: 800; border-radius: 8px;
-      box-shadow: 0 4px 12px rgba(0,0,0,.18); padding: 4px 7px;
+      background: var(--color-ink); border: 0; color: white; font-weight: 800; border-radius: 9px;
+      box-shadow: var(--shadow-sm); padding: 5px 8px;
     }
-    .leaflet-tooltip.waypoint-tag::before { border-top-color: #172033; }
-    .route-spinner { color: var(--primary); }
-    @media (max-width: 900px) {
+    .leaflet-tooltip.waypoint-tag::before { border-top-color: var(--color-ink); }
+    .route-spinner { color: var(--color-coral); }
+    .footer-note { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--color-line); color: var(--color-muted); font-size: .78rem; line-height: 1.6; }
+
+    @media (max-width: 1024px) {
+      .hero { grid-template-columns: 1fr 320px; gap: var(--space-4); padding-top: var(--space-6); }
       .workspace { grid-template-columns: 1fr; }
       .side-stack { display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
-      .route-map { height: 58vh; min-height: 470px; }
+      .side-stack > :last-child { grid-column: 1 / -1; }
+      .route-map { height: 58vh; min-height: 500px; }
     }
-    @media (max-width: 640px) {
-      .app-shell { padding: 14px 12px calc(24px + env(safe-area-inset-bottom)); }
-      .brand-mark { width: 40px; height: 40px; border-radius: 13px; }
-      .page-subtitle { font-size: .8rem; }
-      .workspace { gap: 12px; }
-      .surface { border-radius: 18px; }
-      .map-toolbar { padding: 10px; }
-      .route-map { height: 53vh; min-height: 390px; }
-      .map-actions { top: 10px; right: 10px; }
-      .map-hint { bottom: 10px; max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; }
+    @media (max-width: 767px) {
+      .site-header { width: calc(100% - 32px); min-height: 72px; }
+      .brand-descriptor { display: none; }
+      .header-chip { padding: 0 12px; font-size: .72rem; }
+      .app-shell { padding: 0 var(--space-3) calc(var(--space-5) + env(safe-area-inset-bottom)); }
+      .hero { grid-template-columns: 1fr; gap: var(--space-4); padding: var(--space-5) 0 var(--space-6); }
+      .page-title { font-size: clamp(2.55rem, 12vw, 3.8rem); max-width: 560px; }
+      .page-subtitle { font-size: .98rem; line-height: 1.65; }
+      .hero-note { padding: 20px; }
+      .step-list { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+      .step-row { grid-template-columns: 1fr; align-items: start; gap: 8px; }
+      .step-copy { font-size: .76rem; }
+      .section-heading { align-items: start; flex-direction: column; }
+      .section-helper { text-align: left; }
+      .workspace { gap: var(--space-3); }
+      .surface { border-radius: var(--radius-card); }
+      .map-toolbar { padding: 12px; }
+      .route-map { height: 56vh; min-height: 430px; }
+      .map-actions { top: 12px; right: 12px; }
+      .map-hint { bottom: 12px; max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; }
       .side-stack { display: flex; }
-      .panel { padding: 14px; }
-      .metrics-grid { gap: 6px; }
-      .metric { padding: 10px 8px; }
+      .panel { padding: 20px; }
+      .metrics-grid { gap: 7px; }
+      .metric { padding: 13px 8px; }
+      .footer-note { margin-top: var(--space-5); }
+    }
+    @media (max-width: 479px) {
+      .header-chip .chip-copy { display: none; }
+      .header-chip { width: 44px; padding: 0; justify-content: center; }
+      .hero { padding-top: var(--space-5); }
+      .hero-note-title { font-size: .75rem; }
+      .map-toolbar > .q-row { flex-wrap: wrap !important; }
+      .map-toolbar .search-field { flex-basis: calc(100% - 54px); }
+      .map-toolbar .q-select { flex-basis: 100%; }
+      .map-toolbar .secondary-action { width: 100%; }
+      .route-map { height: 52vh; min-height: 390px; }
+      .tool-row { flex-wrap: wrap !important; }
+      .tool-row .q-btn { min-width: calc(50% - 4px); }
     }
     @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+      .q-btn:not(.disabled):not([disabled]):hover, .q-btn:not(.disabled):not([disabled]):active { transform: none; }
     }
     """,
     shared=True,
@@ -201,6 +329,16 @@ ui.add_css(
 
 @ui.page("/")
 def main_page(route: str | None = None) -> None:
+    ui.colors(
+        primary="#f0745b",
+        secondary="#cfe9da",
+        accent="#173042",
+        positive="#21664f",
+        negative="#a13f42",
+        info="#274f65",
+        warning="#81551b",
+        mint="#cfe9da",
+    )
     state = AppState()
     route_layers: list[Any] = []
     user_marker: Any | None = None
@@ -254,7 +392,7 @@ def main_page(route: str | None = None) -> None:
             try:
                 shared_waypoints, shared_profile = decode_share_route(route)
             except ValueError:
-                initial_status = "分享連結無法讀取，已保留你的本機路線。"
+                initial_status = "這個分享連結似乎不完整，別擔心，你原本的路線仍在。"
                 initial_tone = "warn"
             else:
                 state.waypoints = shared_waypoints
@@ -388,17 +526,17 @@ def main_page(route: str | None = None) -> None:
         if state.route_points:
             outline = leaflet_map.generic_layer(
                 name="polyline",
-                args=[state.route_points, {"color": "#ffffff", "weight": 9, "opacity": 0.94}],
+                args=[state.route_points, {"color": "#fffdf8", "weight": 10, "opacity": 0.96}],
             )
             route_line = leaflet_map.generic_layer(
                 name="polyline",
-                args=[state.route_points, {"color": "#6255d9", "weight": 6, "opacity": 0.98}],
+                args=[state.route_points, {"color": "#d65842", "weight": 6, "opacity": 0.98}],
             )
             route_layers.extend([outline, route_line])
 
         for index, waypoint in enumerate(state.waypoints):
             reached = index < min(state.next_target_index, len(state.waypoints))
-            color = "#a3a9b8" if reached else ("#ff7a62" if index == 0 else "#6255d9")
+            color = "#789286" if reached else ("#f0745b" if index == 0 else "#173042")
             marker = leaflet_map.generic_layer(
                 name="circleMarker",
                 args=[
@@ -507,7 +645,7 @@ def main_page(route: str | None = None) -> None:
             fallback = build_fallback_route(route_input)
             apply_route_result(fallback)
             if fallback is None:
-                set_status(f"路線計算失敗：{exc}", "error")
+                set_status("這次沒有算出路線。請移動其中一個點，我們再試一次。", "error")
             else:
                 set_status("道路服務暫時無法使用，先以直線預覽；稍後可再試。", "warn")
         finally:
@@ -557,7 +695,7 @@ def main_page(route: str | None = None) -> None:
     async def add_waypoint_from_click(event: Any) -> None:
         coordinate = extract_latlng(event.args)
         if coordinate is None:
-            set_status("無法讀取點擊位置，請再試一次。", "error")
+            set_status("剛才沒有接到位置，再點一次地圖就好。", "error")
             return
         await add_waypoint(coordinate)
 
@@ -746,7 +884,7 @@ def main_page(route: str | None = None) -> None:
             message = str(event.args["message"])
         state.tracking_enabled = False
         refresh_metrics_and_controls()
-        set_status(f"GPS 無法啟動：{message} 請使用 HTTPS 或 localhost，並檢查定位權限。", "error", "location_off")
+        set_status(f"目前還連不上 GPS（{message}）。確認定位權限與 HTTPS 後，再試一次就好。", "error", "location_off")
 
     def pause_follow_on_manual_map_action(_: Any) -> None:
         if state.center_on_next_fix or not state.tracking_enabled or not state.follow_user_position:
@@ -812,8 +950,8 @@ def main_page(route: str | None = None) -> None:
         try:
             raw = await event.file.read()
             imported_points = deserialize_gpx(raw)
-        except (UnicodeError, ValueError) as exc:
-            set_status(f"GPX 匯入失敗：{exc}", "error", "upload_file")
+        except (UnicodeError, ValueError):
+            set_status("這份 GPX 目前讀不起來。請確認檔案完整，再重新選一次。", "error", "upload_file")
             gpx_upload.reset()
             return
         anchors = reduce_coordinates(imported_points, limit=39)
@@ -878,8 +1016,8 @@ def main_page(route: str | None = None) -> None:
     async def import_json() -> None:
         try:
             imported = deserialize_waypoints(payload_box.value or "")
-        except ValueError as exc:
-            set_status(f"JSON 匯入失敗：{exc}", "error", "data_object")
+        except ValueError:
+            set_status("這段 JSON 格式還差一點。檢查括號與座標後，再試一次。", "error", "data_object")
             return
         if len(imported) > 40:
             set_status("JSON 路線最多支援 40 個規劃點。", "warn", "data_object")
@@ -902,135 +1040,168 @@ def main_page(route: str | None = None) -> None:
                         title = "起點／終點" if index == 0 else f"路線點 {waypoint_label(index)}"
                         ui.label(title).classes("text-xs font-bold")
                         ui.label(f"{lat:.5f}, {lon:.5f}").classes("waypoint-coord truncate")
-                    up = ui.button(icon="arrow_upward", on_click=lambda _, i=index: move_waypoint(i, -1)).props("round flat dense").classes("mini-btn")
+                    up = ui.button(icon="arrow_upward", on_click=lambda _, i=index: move_waypoint(i, -1), color=None).props(f"round flat aria-label='將路線點 {waypoint_label(index)} 往前移'").classes("mini-btn")
                     up.set_enabled(index > 0)
-                    down = ui.button(icon="arrow_downward", on_click=lambda _, i=index: move_waypoint(i, 1)).props("round flat dense").classes("mini-btn")
+                    down = ui.button(icon="arrow_downward", on_click=lambda _, i=index: move_waypoint(i, 1), color=None).props(f"round flat aria-label='將路線點 {waypoint_label(index)} 往後移'").classes("mini-btn")
                     down.set_enabled(index < len(state.waypoints) - 1)
-                    ui.button(icon="close", on_click=lambda _, i=index: remove_waypoint(i)).props("round flat dense").classes("mini-btn danger-action")
+                    ui.button(icon="close", on_click=lambda _, i=index: remove_waypoint(i), color=None).props(f"round flat aria-label='移除路線點 {waypoint_label(index)}'").classes("mini-btn danger-action")
 
-    with ui.column().classes("app-shell gap-5"):
-        with ui.row().classes("w-full items-center no-wrap gap-3"):
-            with ui.element("div").classes("brand-mark"):
-                ui.icon("route", size="26px")
+    with ui.element("header").classes("site-header"):
+        with ui.row().classes("brand-lockup no-wrap"):
+            with ui.element("div").classes("brand-mark").props('aria-hidden="true"'):
+                ui.icon("route", size="25px")
             with ui.column().classes("gap-0 min-w-0"):
-                ui.label("LOOPTRACK").classes("eyebrow")
-                ui.label("把每一圈，走成自己的路").classes("page-title")
-                ui.label("搜尋、規劃、分享，出發後再由 GPS 陪你完成。 ").classes("page-subtitle")
+                ui.label("LOOPTRACK").classes("brand-name")
+                ui.label("環狀路線規劃器").classes("brand-descriptor")
+        with ui.element("div").classes("header-chip").props('aria-label="GPS 位置只留在目前裝置"'):
+            ui.element("span").classes("header-chip-dot").props('aria-hidden="true"')
+            ui.label("位置資料留在裝置上").classes("chip-copy")
 
-        with ui.element("div").classes("workspace"):
-            with ui.column().classes("surface map-card gap-0"):
-                with ui.column().classes("map-toolbar w-full gap-2"):
-                    with ui.row().classes("w-full items-center no-wrap gap-2"):
-                        search_input = ui.input(placeholder="搜尋地點、地標或地址").props("outlined dense clearable").classes("search-field grow")
-                        search_input.on("keydown.enter", search_location, args=[])
-                        search_button = ui.button(icon="search", on_click=search_location).props("round unelevated aria-label='搜尋地點'").classes("map-action")
-                    with ui.row().classes("w-full items-center no-wrap gap-2"):
-                        search_results = ui.select(
-                            options={},
-                            label="搜尋結果",
-                            on_change=select_search_result,
-                        ).props("outlined dense options-dense").classes("grow")
-                        search_results.set_visibility(False)
-                        add_search_button = ui.button("加為路線點", icon="add_location_alt", on_click=add_selected_search_result).props("unelevated no-caps").classes("secondary-action")
-                        add_search_button.set_visibility(False)
-                with ui.element("div").classes("map-shell"):
-                    leaflet_map = ui.leaflet(
-                        center=state.waypoints[0] if state.waypoints else DEFAULT_CENTER,
-                        zoom=15,
-                        options={"zoomControl": False, "preferCanvas": True},
-                    ).classes("route-map")
-                    if leaflet_map.layers:
-                        leaflet_map.remove_layer(leaflet_map.layers[0])
-                    leaflet_map.tile_layer(
-                        url_template="https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-                        options={
-                            "attribution": '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · <a href="https://www.openstreetmap.org/fixthemap">修正地圖</a>',
-                            "maxZoom": 19,
-                        },
-                    )
-                    with ui.column().classes("map-actions"):
-                        center_button = ui.button(icon="my_location", on_click=center_map_on_me).props("round unelevated aria-label='定位到目前位置'").classes("map-action")
-                        fit_button = ui.button(icon="fit_screen", on_click=fit_route).props("round unelevated aria-label='顯示完整路線'").classes("map-action")
-                        zoom_in_button = ui.button(icon="add", on_click=lambda: leaflet_map.run_map_method("zoomIn")).props("round unelevated aria-label='放大地圖'").classes("map-action")
-                        zoom_out_button = ui.button(icon="remove", on_click=lambda: leaflet_map.run_map_method("zoomOut")).props("round unelevated aria-label='縮小地圖'").classes("map-action")
-                    ui.label("點一下地圖加入路線點 · 拖曳可瀏覽").classes("map-hint")
+    with ui.column().classes("app-shell gap-0"):
+        with ui.element("section").classes("hero").props('aria-labelledby="hero-title"'):
+            with ui.column().classes("gap-0"):
+                ui.label("為散步、跑步與單車而做").classes("eyebrow")
+                ui.html('把出發的地方，<br><span class="title-accent">變成剛好的那一圈。</span>').classes("page-title").props('id="hero-title"')
+                ui.label("不用猜回程，也不用在好幾個 App 之間切換。找一個起點、畫出想走的方向，LoopTrack 會替你接成可導航的環狀路線。 ").classes("page-subtitle")
+            with ui.element("aside").classes("hero-note").props('aria-label="三步完成路線"'):
+                ui.label("一圈，三個簡單步驟").classes("hero-note-title")
+                with ui.element("div").classes("step-list"):
+                    for number, copy in (
+                        ("01", "選擇健走、跑步或單車"),
+                        ("02", "搜尋地點，點地圖安排方向"),
+                        ("03", "開始 GPS，或分享與匯出"),
+                    ):
+                        with ui.element("div").classes("step-row"):
+                            ui.label(number).classes("step-number")
+                            ui.label(copy).classes("step-copy")
 
-                leaflet_map.on("map-click", add_waypoint_from_click)
-                leaflet_map.on("map-dragstart", pause_follow_on_manual_map_action)
-                leaflet_map.on("map-zoomstart", pause_follow_on_manual_map_action)
-                leaflet_map.on("map-locationfound", handle_location_update)
-                leaflet_map.on("map-locationerror", handle_location_error)
+        with ui.element("section").props('id="planner" aria-labelledby="planner-title"').classes("w-full"):
+            with ui.element("div").classes("section-heading"):
+                with ui.column().classes("gap-1"):
+                    ui.label("開始規劃").classes("eyebrow")
+                    ui.label("現在，畫一圈。 ").classes("section-title-large").props('id="planner-title"')
+                ui.label("先搜尋熟悉的地點，或直接點一下地圖。加入兩個點後，就會自動接成一圈。 ").classes("section-helper")
 
-            with ui.column().classes("side-stack w-full"):
-                with ui.column().classes("surface panel w-full gap-3"):
-                    with ui.row().classes("w-full items-center justify-between"):
+            with ui.element("div").classes("workspace"):
+                with ui.column().classes("surface map-card gap-0"):
+                    with ui.column().classes("map-toolbar w-full gap-2"):
+                        with ui.row().classes("w-full items-center no-wrap gap-2"):
+                            search_input = ui.input(placeholder="搜尋地點、地標或地址").props("outlined clearable aria-label='搜尋地點、地標或地址'").classes("search-field grow")
+                            search_input.on("keydown.enter", search_location, args=[])
+                            search_button = ui.button(icon="search", on_click=search_location, color=None).props("round unelevated aria-label='搜尋地點'").classes("map-action")
+                        with ui.row().classes("w-full items-center no-wrap gap-2"):
+                            search_results = ui.select(
+                                options={},
+                                label="搜尋結果",
+                                on_change=select_search_result,
+                            ).props("outlined options-dense").classes("grow")
+                            search_results.set_visibility(False)
+                            add_search_button = ui.button("加為路線點", icon="add_location_alt", on_click=add_selected_search_result, color=None).props("unelevated no-caps").classes("secondary-action")
+                            add_search_button.set_visibility(False)
+                    with ui.element("div").classes("map-shell"):
+                        leaflet_map = ui.leaflet(
+                            center=state.waypoints[0] if state.waypoints else DEFAULT_CENTER,
+                            zoom=15,
+                            options={"zoomControl": False, "preferCanvas": True},
+                        ).classes("route-map")
+                        if leaflet_map.layers:
+                            leaflet_map.remove_layer(leaflet_map.layers[0])
+                        leaflet_map.tile_layer(
+                            url_template="https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+                            options={
+                                "attribution": '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · <a href="https://www.openstreetmap.org/fixthemap">修正地圖</a>',
+                                "maxZoom": 19,
+                            },
+                        )
+                        with ui.column().classes("map-actions"):
+                            center_button = ui.button(icon="my_location", on_click=center_map_on_me, color=None).props("round unelevated aria-label='定位到目前位置'").classes("map-action")
+                            fit_button = ui.button(icon="fit_screen", on_click=fit_route, color=None).props("round unelevated aria-label='顯示完整路線'").classes("map-action")
+                            zoom_in_button = ui.button(icon="add", on_click=lambda: leaflet_map.run_map_method("zoomIn"), color=None).props("round unelevated aria-label='放大地圖'").classes("map-action")
+                            zoom_out_button = ui.button(icon="remove", on_click=lambda: leaflet_map.run_map_method("zoomOut"), color=None).props("round unelevated aria-label='縮小地圖'").classes("map-action")
+                        ui.label("點一下地圖加入路線點 · 拖曳可瀏覽").classes("map-hint")
+
+                    leaflet_map.on("map-click", add_waypoint_from_click)
+                    leaflet_map.on("map-dragstart", pause_follow_on_manual_map_action)
+                    leaflet_map.on("map-zoomstart", pause_follow_on_manual_map_action)
+                    leaflet_map.on("map-locationfound", handle_location_update)
+                    leaflet_map.on("map-locationerror", handle_location_error)
+
+                with ui.column().classes("side-stack w-full"):
+                    with ui.column().classes("surface panel overview-panel w-full gap-3"):
+                        with ui.row().classes("w-full items-center justify-between"):
+                            with ui.column().classes("gap-0"):
+                                ui.label("路線總覽").classes("section-title")
+                                progress_label = ui.label("尚未開始").classes("section-kicker")
+                            route_spinner = ui.spinner("dots", size="24px").classes("route-spinner")
+                            route_spinner.set_visibility(False)
+                        with ui.element("div").classes("metrics-grid"):
+                            with ui.column().classes("metric gap-0"):
+                                distance_value = ui.label("—").classes("metric-value")
+                                ui.label("總距離").classes("metric-label")
+                            with ui.column().classes("metric gap-0"):
+                                duration_value = ui.label("—").classes("metric-value")
+                                ui.label("預估時間").classes("metric-label")
+                            with ui.column().classes("metric gap-0"):
+                                detail_value = ui.label("—").classes("metric-value")
+                                detail_caption = ui.label("預估配速").classes("metric-label")
+                        status_bar = ui.row().classes(f"status-bar status-{initial_tone}").props('role="status" aria-live="polite"')
+                        with status_bar:
+                            status_icon = ui.icon("info", size="19px")
+                            status_label = ui.label(initial_status).classes("grow")
+                        profile_toggle = ui.toggle(PROFILE_LABELS, value=state.profile, on_change=set_profile).props("no-caps spread unelevated toggle-color=mint toggle-text-color=dark").classes("profile-toggle")
+                        tracking_button = ui.button("開始 GPS 導航", icon="navigation", on_click=toggle_tracking, color=None).props("unelevated no-caps").classes("primary-action")
+                        with ui.row().classes("tool-row w-full gap-2 no-wrap"):
+                            undo_button = ui.button("復原", icon="undo", on_click=undo_waypoint, color=None).props("outline no-caps").classes("secondary-action")
+                            clear_button = ui.button("清空", icon="delete_sweep", on_click=lambda: clear_dialog.open(), color=None).props("outline no-caps").classes("secondary-action danger-action")
+
+                    with ui.column().classes("surface panel w-full gap-3"):
+                        with ui.row().classes("w-full items-center justify-between"):
+                            with ui.column().classes("gap-0"):
+                                ui.label("路線點").classes("section-title")
+                                ui.label("可調整順序或移除單點").classes("section-kicker")
+                            waypoint_count_label = ui.label("0 個點").classes("section-kicker")
+                        insert_position = ui.select(
+                            options={"append": "加到最後"},
+                            value="append",
+                            label="下一個點加入位置",
+                        ).props("outlined options-dense").classes("w-full")
+                        waypoint_list()
+
+                    with ui.column().classes("surface panel w-full gap-3"):
                         with ui.column().classes("gap-0"):
-                            ui.label("路線總覽").classes("section-title")
-                            progress_label = ui.label("尚未開始").classes("section-kicker")
-                        route_spinner = ui.spinner("dots", size="24px").classes("route-spinner")
-                        route_spinner.set_visibility(False)
-                    with ui.element("div").classes("metrics-grid"):
-                        with ui.column().classes("metric gap-0"):
-                            distance_value = ui.label("—").classes("metric-value")
-                            ui.label("總距離").classes("metric-label")
-                        with ui.column().classes("metric gap-0"):
-                            duration_value = ui.label("—").classes("metric-value")
-                            ui.label("預估時間").classes("metric-label")
-                        with ui.column().classes("metric gap-0"):
-                            detail_value = ui.label("—").classes("metric-value")
-                            detail_caption = ui.label("預估配速").classes("metric-label")
-                    status_bar = ui.row().classes(f"status-bar status-{initial_tone}").props('role="status" aria-live="polite"')
-                    with status_bar:
-                        status_icon = ui.icon("info", size="19px")
-                        status_label = ui.label(initial_status).classes("grow")
-                    profile_toggle = ui.toggle(PROFILE_LABELS, value=state.profile, on_change=set_profile).props("no-caps spread unelevated").classes("profile-toggle")
-                    tracking_button = ui.button("開始 GPS 導航", icon="navigation", on_click=toggle_tracking).props("unelevated no-caps").classes("primary-action")
-                    with ui.row().classes("tool-row w-full gap-2 no-wrap"):
-                        undo_button = ui.button("復原", icon="undo", on_click=undo_waypoint).props("outline no-caps").classes("secondary-action")
-                        clear_button = ui.button("清空", icon="delete_sweep", on_click=lambda: clear_dialog.open()).props("outline no-caps").classes("secondary-action danger-action")
+                            ui.label("帶走這條路線").classes("section-title")
+                            ui.label("分享給朋友，或交給手錶與運動 App").classes("section-kicker")
+                        with ui.row().classes("tool-row w-full gap-2 no-wrap"):
+                            share_button = ui.button("分享連結", icon="ios_share", on_click=share_route, color=None).props("outline no-caps").classes("secondary-action")
+                            gpx_export_button = ui.button("下載 GPX", icon="download", on_click=export_gpx, color=None).props("outline no-caps").classes("secondary-action")
+                        gpx_upload = ui.upload(
+                            label="匯入 GPX 路線",
+                            auto_upload=True,
+                            max_file_size=MAX_IMPORT_BYTES,
+                            on_upload=import_gpx_file,
+                            on_rejected=lambda: set_status("只接受 2 MB 以下的 GPX 檔案。", "warn", "upload_file"),
+                        ).props("accept=.gpx flat bordered color=secondary text-color=dark").classes("w-full")
 
-                with ui.column().classes("surface panel w-full gap-3"):
-                    with ui.row().classes("w-full items-center justify-between"):
-                        with ui.column().classes("gap-0"):
-                            ui.label("路線點").classes("section-title")
-                            ui.label("可調整順序或移除單點").classes("section-kicker")
-                        waypoint_count_label = ui.label("0 個點").classes("section-kicker")
-                    insert_position = ui.select(
-                        options={"append": "加到最後"},
-                        value="append",
-                        label="下一個點加入位置",
-                    ).props("outlined dense options-dense").classes("w-full")
-                    waypoint_list()
+                        with ui.expansion("進階：JSON 備份").classes("utility-expansion w-full"):
+                            payload_box = ui.textarea(
+                                value="",
+                                placeholder="匯出後可複製，或貼上 JSON 再匯入",
+                            ).props("outlined autogrow").classes("w-full mt-2")
+                            with ui.row().classes("w-full gap-2"):
+                                ui.button("匯出 JSON", on_click=export_json, color=None).props("flat no-caps").classes("secondary-action")
+                                ui.button("匯入 JSON", on_click=import_json, color=None).props("flat no-caps").classes("secondary-action")
 
-                with ui.column().classes("surface panel w-full gap-3"):
-                    with ui.column().classes("gap-0"):
-                        ui.label("帶走這條路線").classes("section-title")
-                        ui.label("分享給朋友，或交給手錶與運動 App").classes("section-kicker")
-                    with ui.row().classes("tool-row w-full gap-2 no-wrap"):
-                        share_button = ui.button("分享連結", icon="ios_share", on_click=share_route).props("outline no-caps").classes("secondary-action")
-                        gpx_export_button = ui.button("下載 GPX", icon="download", on_click=export_gpx).props("outline no-caps").classes("secondary-action")
-                    gpx_upload = ui.upload(
-                        label="匯入 GPX 路線",
-                        auto_upload=True,
-                        max_file_size=MAX_IMPORT_BYTES,
-                        on_upload=import_gpx_file,
-                        on_rejected=lambda: set_status("只接受 2 MB 以下的 GPX 檔案。", "warn", "upload_file"),
-                    ).props("accept=.gpx flat bordered color=primary").classes("w-full")
+                        with ui.element("div").classes("trust-note"):
+                            ui.icon("verified_user", size="18px")
+                            ui.label("GPS 位置只用於目前工作階段，不會存進 LoopTrack。 ")
 
-                    with ui.expansion("進階：JSON 備份").classes("utility-expansion w-full"):
-                        payload_box = ui.textarea(
-                            value="",
-                            placeholder="匯出後可複製，或貼上 JSON 再匯入",
-                        ).props("outlined autogrow").classes("w-full mt-2")
-                        with ui.row().classes("w-full gap-2"):
-                            ui.button("匯出 JSON", on_click=export_json).props("flat no-caps")
-                            ui.button("匯入 JSON", on_click=import_json).props("flat no-caps")
+        ui.label("LoopTrack 使用 OpenStreetMap 與公開路由服務。規劃座標只在計算路線時送出；GPS 即時位置不會被保存。 ").classes("footer-note")
 
     with ui.dialog() as clear_dialog, ui.card().classes("p-5 gap-3"):
         ui.label("清空整條路線？").classes("text-lg font-bold")
-        ui.label("所有規劃點都會移除，這個動作無法復原。 ").classes("text-sm text-grey-7")
+        ui.label("所有規劃點都會移除。若還沒準備好，可以先取消。 ").classes("text-sm text-grey-7")
         with ui.row().classes("w-full justify-end gap-2"):
-            ui.button("取消", on_click=clear_dialog.close).props("flat no-caps")
+            ui.button("取消", on_click=clear_dialog.close, color=None).props("flat no-caps").classes("secondary-action")
             ui.button("確認清空", on_click=clear_waypoints, color="negative").props("unelevated no-caps")
 
     refresh_metrics_and_controls()
